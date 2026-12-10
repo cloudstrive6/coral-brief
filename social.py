@@ -138,6 +138,8 @@ def tiktok_account() -> dict:
 
 
 def tiktok_post(video: Path, caption: str, st: dict) -> dict:
+    if st.get("tt_pending") and not st.get("tt_post"):
+        raise RuntimeError("Check the provider for a prior submission before retrying.")
     acct = tiktok_account()
     if not st.get("tt_post"):
         u = pfm("POST", "/media/create-upload-url", {})
@@ -145,6 +147,9 @@ def tiktok_post(video: Path, caption: str, st: dict) -> dict:
                                    headers={"Content-Type": "video/mp4"})
         with urllib.request.urlopen(r, timeout=1800):
             pass
+        # Persist before the irreversible request. Reconcile a lost response manually.
+        st["tt_pending"] = True
+        save()
         p = pfm("POST", "/social-posts", {
             "caption": caption[:2200], "social_accounts": [acct["id"]],
             "media": [{"url": u["media_url"], "thumbnail_timestamp_ms": 1000}],
@@ -153,6 +158,7 @@ def tiktok_post(video: Path, caption: str, st: dict) -> dict:
                 "allow_comment": True, "allow_duet": True, "allow_stitch": True,
                 "is_ai_generated": True}}})
         st["tt_post"] = p["id"]
+        st.pop("tt_pending", None)
         save()
     for _ in range(40):
         res = (pfm("GET", f"/social-post-results?post_id={st['tt_post']}").get("data") or [None])[0]
