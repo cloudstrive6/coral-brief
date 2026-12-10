@@ -60,7 +60,7 @@ def telegram(text: str) -> None:
         try:
             req(f"https://api.telegram.org/bot{tok}/sendMessage", {"chat_id": chat, "text": text[:4000]})
         except Exception as e:
-            print("telegram failed:", e)
+            print("telegram failed:", type(e).__name__)
 
 
 def gh(*args) -> str:
@@ -170,20 +170,22 @@ S: dict = {}
 
 
 def save() -> None:
+    if DRY:
+        return
     STATE.write_text(json.dumps(S, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     if os.environ.get("GITHUB_ACTIONS") != "true" or DRY:
         return
     git = lambda *a: subprocess.run(["git", *a], cwd=HERE, capture_output=True, text=True)
-    git("add", "state.json")
+    git("add", "state.json").check_returncode()
     if git("diff", "--cached", "--quiet").returncode == 0:
         return
     git("-c", "user.name=poster-bot", "-c", f"user.email={os.environ.get('GITHUB_REPOSITORY_OWNER_ID', '0')}"
-        f"+{os.environ.get('GITHUB_REPOSITORY_OWNER', 'bot')}@users.noreply.github.com", "commit", "-q", "-m", "social: post state")
+        f"+{os.environ.get('GITHUB_REPOSITORY_OWNER', 'bot')}@users.noreply.github.com", "commit", "-q", "-m", "social: post state").check_returncode()
     for _ in range(3):
         if git("pull", "--rebase", "-q").returncode == 0 and git("push", "-q").returncode == 0:
             return
         time.sleep(5)
-    print("WARNING: state push failed; the end-of-job step retries", flush=True)
+    raise SystemExit("State push failed. Stop posting and retry the push in the final step.")
 
 
 def due_posts() -> list[dict]:
@@ -191,14 +193,14 @@ def due_posts() -> list[dict]:
     out = []
     for r in rels:
         tag = r["tag_name"]
-        if not tag.startswith("bt-") or "post.json" not in {a["name"] for a in r.get("assets", [])}:
+        if r.get("draft") is not True or not tag.startswith("bt-") or "post.json" not in {a["name"] for a in r.get("assets", [])}:
             continue
         try:
             with tempfile.TemporaryDirectory() as t:
                 gh("release", "download", tag, "--repo", REPO, "--pattern", "post.json", "--dir", t)
                 out.append(json.loads((Path(t) / "post.json").read_text(encoding="utf-8")) | {"tag": tag})
         except Exception as e:
-            print(f"{tag}: cannot read post.json, skipped this run: {e}", flush=True)
+            print(f"{tag}: cannot read post.json, skipped this run: {type(e).__name__}", flush=True)
     return sorted(out, key=lambda p: p["at"])
 
 
@@ -208,6 +210,16 @@ def backoff_ok(st: dict, k: str, now: dt.datetime) -> bool:
         return False
     nxt = st.get(k + "_next")
     return not nxt or dt.datetime.fromisoformat(nxt) <= now
+
+
+def is_public(video_id: str) -> bool:
+    if not video_id:
+        return False
+    query = urllib.parse.urlencode({"part": "status", "id": video_id})
+    result = req("https://www.googleapis.com/youtube/v3/videos?" + query,
+                 headers={"X-Goog-Api-Key": env("YOUTUBE_API_KEY")}, timeout=30)
+    return any(v.get("id") == video_id and v.get("status", {}).get("privacyStatus") == "public"
+               for v in result.get("items", []))
 
 
 def run() -> int:
@@ -233,6 +245,9 @@ def run() -> int:
             print(f"{p['id']}: posting {', '.join(k for k, _ in todo)}", flush=True)
             if DRY:
                 continue
+            if not is_public(p.get("yt")):
+                print("Waiting for a public YouTube video", flush=True)
+                continue
             done += 1
             with tempfile.TemporaryDirectory() as t:
                 gh("release", "download", p["tag"], "--repo", REPO, "--pattern", "video.mp4", "--dir", t)
@@ -248,7 +263,7 @@ def run() -> int:
                         failed += 1
                         n = st[k + "_tries"] = st.get(k + "_tries", 0) + 1
                         st[k + "_next"] = (now + dt.timedelta(minutes=min(720, 30 * 2 ** (n - 1)))).isoformat(timespec="seconds")
-                        st[k + "_error"] = str(e)[:500]
+                        st[k + "_error"] = type(e).__name__
                         more = f"next try {st[k + '_next']} UTC" if n < MAX_TRIES else "no more automatic tries"
                         telegram(f"coral-brief: {k} of {p['id']} FAILED (try {n}, {more}).\n{type(e).__name__}"[:900])
                     save()

@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
       META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
       META_IG_USER_ID: ${{ secrets.META_IG_USER_ID }}
       POSTFORME_API_KEY: ${{ secrets.POSTFORME_API_KEY }}
@@ -48,7 +49,7 @@ jobs:
           git config user.name "poster-bot"
           git config user.email "${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com"
           git add state.json
-          git diff --cached --quiet && exit 0
-          git commit -m "social: post state"
+          if ! git diff --cached --quiet; then git commit -m "social: post state"; fi
+          # A clean index can still have a local commit awaiting push.
           for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
           exit 1
