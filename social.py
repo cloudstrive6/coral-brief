@@ -17,6 +17,7 @@ import json
 import os
 import subprocess
 import sys
+import re
 import tempfile
 import time
 import urllib.error
@@ -272,6 +273,8 @@ def run() -> int:
                         st[k + "_error"] = type(e).__name__
                         more = f"next try {st[k + '_next']} UTC" if n < MAX_TRIES else "no more automatic tries"
                         telegram(f"coral-brief: {k} of {p['id']} FAILED (try {n}, {more}).\n{type(e).__name__}"[:900])
+                        # Log only: secret values are masked by Actions; account lists are cut.
+                        print("detail:", re.sub(r"\(found:.*?\)", "(found: cut)", str(e))[:300], flush=True)
                     save()
         except Exception as e:
             failed += 1
