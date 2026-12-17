@@ -1,8 +1,5 @@
 {
  "pilot02": {
-  "tiktok_tries": 1,
-  "tiktok_next": "2026-12-17T00:30:47+00:00",
-  "tiktok_error": "RuntimeError",
   "ig_cid": "18126721358083892",
   "instagram": {
    "id": "18132958828914989",
@@ -10,6 +7,11 @@
    "container": "18126721358083892",
    "at": "2026-12-17T01:01:23+00:00"
   },
-  "tt_post": "sp_Qvb1QSY9ISDSuhlFMem2h"
+  "tt_post": "sp_Qvb1QSY9ISDSuhlFMem2h",
+  "tiktok": {
+   "id": "v_pub_file~v2-1.7720071786380937268",
+   "url": "https://www.tiktok.com/@beeteestudio",
+   "at": "2026-12-17T01:02:29+00:00"
+  }
  }
 }
