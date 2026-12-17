@@ -1,11 +1,14 @@
 {
  "pilot02": {
-  "instagram_tries": 1,
-  "instagram_next": "2026-12-17T00:30:47+00:00",
-  "instagram_error": "RuntimeError",
   "tiktok_tries": 1,
   "tiktok_next": "2026-12-17T00:30:47+00:00",
   "tiktok_error": "RuntimeError",
-  "ig_cid": "18126721358083892"
+  "ig_cid": "18126721358083892",
+  "instagram": {
+   "id": "18132958828914989",
+   "url": "https://www.instagram.com/reel/DhB8wvruPmt/",
+   "container": "18126721358083892",
+   "at": "2026-12-17T01:01:23+00:00"
+  }
  }
 }
