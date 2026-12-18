@@ -18,10 +18,9 @@
   "instagram_tries": 2,
   "instagram_next": "2026-12-18T14:00:45+00:00",
   "instagram_error": "RuntimeError",
-  "tiktok_tries": 1,
-  "tiktok_next": "2026-12-18T12:30:45+00:00",
-  "tiktok_error": "RuntimeError",
-  "tt_post": "sp_XrSlBYFPCQUYkGXNRZd"
+  "tiktok_tries": 2,
+  "tiktok_next": "2026-12-18T14:00:45+00:00",
+  "tiktok_error": "RuntimeError"
  },
  "pilot04": {},
  "pilot05": {},
