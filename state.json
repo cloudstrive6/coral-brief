@@ -14,7 +14,11 @@
    "at": "2026-12-17T01:02:29+00:00"
   }
  },
- "pilot03": {},
+ "pilot03": {
+  "instagram_tries": 1,
+  "instagram_next": "2026-12-18T12:30:45+00:00",
+  "instagram_error": "RuntimeError"
+ },
  "pilot04": {},
  "pilot05": {},
  "pilot06": {},
