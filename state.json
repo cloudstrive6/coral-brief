@@ -18,5 +18,9 @@
  "pilot04": {},
  "pilot05": {},
  "pilot06": {},
- "pilot07": {}
+ "pilot07": {
+  "instagram_tries": 1,
+  "instagram_next": "2026-12-18T03:11:27+00:00",
+  "instagram_error": "RuntimeError"
+ }
 }
