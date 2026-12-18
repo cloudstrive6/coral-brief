@@ -18,10 +18,12 @@
   "instagram_tries": 3,
   "instagram_next": "2026-12-18T16:30:50+00:00",
   "instagram_error": "RuntimeError",
-  "tiktok_tries": 2,
-  "tiktok_next": "2026-12-18T14:00:45+00:00",
-  "tiktok_error": "RuntimeError",
-  "tt_post": "sp_6UBN5xDzzsVPOWBGTjJlF"
+  "tt_post": "sp_6UBN5xDzzsVPOWBGTjJlF",
+  "tiktok": {
+   "id": "v_pub_file~v2-1.7720651668722944001",
+   "url": "https://www.tiktok.com/@beeteestudio",
+   "at": "2026-12-18T14:32:37+00:00"
+  }
  },
  "pilot04": {},
  "pilot05": {},
