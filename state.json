@@ -22,6 +22,8 @@
   "instagram_tries": 1,
   "instagram_next": "2026-12-18T03:11:27+00:00",
   "instagram_error": "RuntimeError",
-  "tt_post": "sp_w911zE54tAHG5rkQW880I"
+  "tiktok_tries": 1,
+  "tiktok_next": "2026-12-18T03:11:27+00:00",
+  "tiktok_error": "RuntimeError"
  }
 }
