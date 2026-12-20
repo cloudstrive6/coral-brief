@@ -87,21 +87,35 @@ def instagram_reel(video: Path, caption: str, st: dict) -> dict:
                                    "share_to_feed": "true", "access_token": tok})
         cid = c["id"]
         data = video.read_bytes()
-        req(c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{GV}/{cid}", data=data, method="POST",
-            headers={"Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(len(data))}, timeout=1800)
+        # Keep the container before the upload: rupload often answers HTTP 400 ProcessingFailedError although the
+        # bytes arrived and the container goes on to FINISHED (seen 2026-12-18 to 2026-12-20). The status below decides.
         st["ig_cid"] = cid
         save()
+        try:
+            req(c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{GV}/{cid}", data=data, method="POST",
+                headers={"Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(len(data)),
+                         "Content-Type": "application/octet-stream"}, timeout=1800)
+        except RuntimeError as e:
+            st["ig_upload_err"] = str(e)[:200]
+            save()
+            print(f"instagram upload answered an error; checking container {cid} status instead", flush=True)
     until = time.time() + 15 * 60
     while True:
         j = status(cid)
         if j.get("status_code") == "FINISHED":
+            st.pop("ig_upload_err", None)
             break
         if j.get("status_code") == "PUBLISHED":
             return {"id": None, "url": None, "container": cid}
         if j.get("status_code") in ("ERROR", "EXPIRED"):
             st.pop("ig_cid", None)
+            st.pop("ig_upload_err", None)
             raise RuntimeError(f"Instagram container {cid} {j.get('status_code')}: {j.get('status')}")
         if time.time() > until:
+            if st.pop("ig_upload_err", None):
+                st.pop("ig_cid", None)   # the upload errored and the container never finished: upload again next try
+                save()
+                raise RuntimeError(f"Instagram container {cid} still {j.get('status_code')} after an upload error")
             raise RuntimeError(f"Instagram container {cid} still {j.get('status_code')}; the next run checks again")
         time.sleep(10)
     try:
@@ -216,7 +230,8 @@ def backoff_ok(st: dict, k: str, now: dt.datetime) -> bool:
     if n >= MAX_TRIES:
         return False
     nxt = st.get(k + "_next")
-    return not nxt or dt.datetime.fromisoformat(nxt) <= now
+    # 5 minutes' grace: a run starts a few seconds before the time the previous run set, which used to skip a slot
+    return not nxt or dt.datetime.fromisoformat(nxt) <= now + dt.timedelta(minutes=5)
 
 
 def is_public(video_id: str) -> bool:

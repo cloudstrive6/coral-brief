@@ -30,7 +30,7 @@
   }
  },
  "pilot04": {
-  "instagram_tries": 7,
+  "instagram_tries": 5,
   "instagram_next": "2026-12-21T05:00:43+00:00",
   "instagram_error": "RuntimeError",
   "tt_post": "sp_tkUo8kdu1lbWsWficBZFK",
@@ -38,18 +38,20 @@
    "id": "v_pub_file~v2-1.7720984100990928904",
    "url": "https://www.tiktok.com/@beeteestudio",
    "at": "2026-12-19T12:02:29+00:00"
-  }
+  },
+  "ig_cid": "18127186973083892"
  },
  "pilot05": {
   "instagram_tries": 5,
-  "instagram_next": "2026-12-21T05:00:41+00:00",
+  "instagram_next": "2026-12-21T08:00:00+00:00",
   "instagram_error": "RuntimeError",
   "tt_post": "sp_dF4NuoCMDnbgZRPSPDCw",
   "tiktok": {
    "id": "v_pub_file~v2-1.7721369723157465089",
    "url": "https://www.tiktok.com/@beeteestudio",
    "at": "2026-12-20T13:03:02+00:00"
-  }
+  },
+  "ig_cid": "18127206053083892"
  },
  "pilot06": {},
  "pilot07": {
