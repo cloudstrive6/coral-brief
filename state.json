@@ -46,7 +46,8 @@
   "instagram_error": "RuntimeError",
   "tiktok_tries": 1,
   "tiktok_next": "2026-12-20T13:00:43+00:00",
-  "tiktok_error": "RuntimeError"
+  "tiktok_error": "RuntimeError",
+  "tt_pending": true
  },
  "pilot06": {},
  "pilot07": {
