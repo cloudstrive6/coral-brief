@@ -158,10 +158,40 @@ def tiktok_account() -> dict:
     return a
 
 
-def tiktok_post(video: Path, caption: str, st: dict) -> dict:
+def norm_caption(text: str) -> str:
+    """Caption without hashtags, case or spacing, first 60 characters: enough to tell our Shorts apart."""
+    text = re.sub(r"#\S+", " ", text or "")
+    return re.sub(r"\s+", " ", text).strip().lower()[:60]
+
+
+def tiktok_feed(acct_id: str, limit: int = 50) -> list[dict]:
+    """Videos on the TikTok account as Post for Me sees them (read only; not counted as a post on the plan)."""
+    return pfm("GET", f"/social-account-feeds/{acct_id}?limit={limit}").get("data") or []
+
+
+def tiktok_already_there(acct_id: str, caption: str, since: str) -> dict | None:
+    """A video with this caption posted at or after the slot (10 min early allowed), or None."""
+    want, t0 = norm_caption(caption), dt.datetime.fromisoformat(since) - dt.timedelta(minutes=10)
+    for item in tiktok_feed(acct_id):
+        if norm_caption(item.get("caption", "")) != want:
+            continue
+        at = item.get("posted_at")
+        if at and dt.datetime.fromisoformat(at.replace("Z", "+00:00")) < t0:
+            continue
+        return item
+    return None
+
+
+def tiktok_post(video: Path, caption: str, st: dict, since: str | None = None) -> dict:
     if st.get("tt_pending") and not st.get("tt_post"):
         raise RuntimeError("Check the provider for a prior submission before retrying.")
     acct = tiktok_account()
+    if st.get("tt_plain") and not st.get("tt_post") and since:
+        # A plain failure has twice put the video on TikTok all the same. Look before posting again (Bryce, 2026-12-21).
+        hit = tiktok_already_there(acct["id"], caption, since)
+        if hit:
+            return {"id": hit.get("platform_post_id") or hit.get("external_post_id"), "url": hit.get("platform_url"),
+                    "found_after_error": True}
     if not st.get("tt_post"):
         u = pfm("POST", "/media/create-upload-url", {})
         r = urllib.request.Request(u["upload_url"], data=video.read_bytes(), method="PUT",
@@ -269,7 +299,7 @@ def run() -> int:
                 print(f"{p['id']}: not live until {p['at']}")
                 continue
             jobs = [("instagram", lambda v: instagram_reel(v, p["caption"], st)),
-                    ("tiktok", lambda v: tiktok_post(v, p["caption"], st))]
+                    ("tiktok", lambda v: tiktok_post(v, p["caption"], st, p["at"]))]
             todo = [(k, f) for k, f in jobs if not st.get(k) and backoff_ok(st, k, now)]
             if not todo:
                 continue
@@ -291,7 +321,9 @@ def run() -> int:
                             st.pop(k + x, None)
                         if k == "tiktok":
                             st.pop("tt_plain", None)
-                        telegram(f"coral-brief: {p['id']} on {k}")
+                        extra = (" (it had landed despite Post for Me's error, so no retry was made)"
+                                 if st[k].get("found_after_error") else "")
+                        telegram(f"coral-brief: {p['id']} on {k}{extra}")
                     except PlainFail as e:
                         # Owner's rule (2026-12-21): 3 more tries, one an hour; a Telegram message only after the third
                         failed += 1

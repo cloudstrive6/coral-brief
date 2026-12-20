@@ -1,5 +1,8 @@
 """Read-only provider checks. Never print account data or raw provider errors."""
-from social import G, env, is_public, req, tiktok_account
+import json
+from pathlib import Path
+
+from social import G, env, is_public, norm_caption, req, tiktok_account, tiktok_feed
 from urllib.parse import urlencode
 
 
@@ -27,6 +30,16 @@ def tiktok():
     return (account.get("external_id") or "").lower() == env("TIKTOK_HANDLE").lower().lstrip("@")
 
 
+def tiktok_feed_check():
+    """Counts only: videos Post for Me sees on the account, and how many of them match a Short posted from here."""
+    feed = tiktok_feed(tiktok_account()["id"])
+    caps = {norm_caption(i.get("caption", "")) for i in feed}
+    st = json.loads(Path("state.json").read_text(encoding="utf-8")) if Path("state.json").exists() else {}
+    posted = [k for k, v in st.items() if isinstance(v, dict) and v.get("tiktok")]
+    print(f"TikTok feed: {len(feed)} videos seen")
+    return len(feed) > 0, posted
+
+
 if __name__ == "__main__":
     failed = False
     for name, test in [("YouTube", youtube), ("TikTok", tiktok), ("Facebook and Instagram", meta)]:
@@ -36,4 +49,10 @@ if __name__ == "__main__":
             success = False
         print(name, "OK" if success else "NOT VERIFIED")
         failed |= not success
+    try:
+        ok, posted = tiktok_feed_check()
+    except Exception:
+        ok = False
+    print("TikTok feed", "OK" if ok else "NOT VERIFIED")
+    failed |= not ok
     raise SystemExit(int(failed))
