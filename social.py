@@ -32,6 +32,12 @@ GV = "v23.0"
 PFM = "https://api.postforme.dev/v1"
 TIKTOK_HANDLE = os.environ.get("TIKTOK_HANDLE", "").strip().lstrip("@").lower()
 MAX_TRIES = 8
+PLAIN_RETRIES = 3   # TikTok "plain" failure (anything but the daily cap): retry once an hour, 3 times, then tell the owner
+PLAIN_GAP = dt.timedelta(hours=1)
+
+
+class PlainFail(RuntimeError):
+    """Post for Me answered a TikTok post with a failure that is not the daily cap."""
 PER_RUN = 2
 DRY = os.environ.get("DRY_RUN") == "1"
 
@@ -179,8 +185,11 @@ def tiktok_post(video: Path, caption: str, st: dict) -> dict:
         res = (pfm("GET", f"/social-post-results?post_id={st['tt_post']}").get("data") or [None])[0]
         if res:
             if not res.get("success"):
+                err = json.dumps(res.get("error"))[:400]
                 st.pop("tt_post", None)
-                raise RuntimeError(f"TikTok via Post for Me failed: {json.dumps(res.get('error'))[:400]}")
+                save()
+                cls = RuntimeError if "daily cap" in err.lower() else PlainFail
+                raise cls(f"TikTok via Post for Me failed: {err}")
             pd = res.get("platform_data") or {}
             return {"id": pd.get("id") or st["tt_post"], "url": pd.get("url")}
         time.sleep(15)
@@ -280,7 +289,24 @@ def run() -> int:
                         st[k]["at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
                         for x in ("_tries", "_next", "_error"):
                             st.pop(k + x, None)
+                        if k == "tiktok":
+                            st.pop("tt_plain", None)
                         telegram(f"coral-brief: {p['id']} on {k}")
+                    except PlainFail as e:
+                        # Owner's rule (2026-12-21): 3 more tries, one an hour; a Telegram message only after the third
+                        failed += 1
+                        n = st["tt_plain"] = st.get("tt_plain", 0) + 1
+                        st[k + "_error"] = "PlainFail"
+                        print("detail:", str(e)[:300], flush=True)
+                        if n <= PLAIN_RETRIES:
+                            st[k + "_next"] = (now + PLAIN_GAP).isoformat(timespec="seconds")
+                            print(f"{p['id']}: tiktok plain failure {n}, retry {n} of {PLAIN_RETRIES} at {st[k + '_next']} UTC",
+                                  flush=True)
+                        else:
+                            st[k + "_tries"] = MAX_TRIES   # stop: no more automatic tries
+                            telegram(f"coral-brief: TikTok of {p['id']} failed. Tried {PLAIN_RETRIES} more times, once an "
+                                     f"hour, and all failed, so it has stopped. Check TikTok before posting it by hand: "
+                                     f"a failed try has left a copy there before.")
                     except Exception as e:
                         failed += 1
                         n = st[k + "_tries"] = st.get(k + "_tries", 0) + 1

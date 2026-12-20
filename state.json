@@ -30,16 +30,18 @@
   }
  },
  "pilot04": {
-  "instagram_tries": 5,
-  "instagram_next": "2026-12-21T05:00:43+00:00",
-  "instagram_error": "RuntimeError",
   "tt_post": "sp_tkUo8kdu1lbWsWficBZFK",
   "tiktok": {
    "id": "v_pub_file~v2-1.7720984100990928904",
    "url": "https://www.tiktok.com/@beeteestudio",
    "at": "2026-12-19T12:02:29+00:00"
   },
-  "ig_cid": "18127186973083892"
+  "instagram": {
+   "id": "17907980823612131",
+   "url": "https://www.instagram.com/reel/DhJYdqlTQ1d/",
+   "at": "2026-12-19T22:19:24+00:00",
+   "by": "owner, by hand"
+  }
  },
  "pilot05": {
   "instagram_tries": 5,
