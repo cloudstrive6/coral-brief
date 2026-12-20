@@ -41,8 +41,8 @@
   }
  },
  "pilot05": {
-  "instagram_tries": 1,
-  "instagram_next": "2026-12-20T13:00:43+00:00",
+  "instagram_tries": 2,
+  "instagram_next": "2026-12-20T14:00:44+00:00",
   "instagram_error": "RuntimeError",
   "tiktok_tries": 1,
   "tiktok_next": "2026-12-20T13:00:43+00:00",
