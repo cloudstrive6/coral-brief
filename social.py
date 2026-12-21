@@ -212,7 +212,7 @@ def tiktok_post(video: Path, caption: str, st: dict, since: str | None = None) -
         raise RuntimeError("Check the provider for a prior submission before retrying.")
     acct = tiktok_account()
     if st.get("tt_plain") and not st.get("tt_post") and since:
-        # A plain failure has twice put the video on TikTok all the same. Look before posting again (Bryce, 2026-12-21).
+        # A plain failure has twice put the video on TikTok all the same. Look before posting again (owner, 2026-12-21).
         hit = tiktok_already_there(acct["id"], caption, since)
         if hit:
             return {"id": hit.get("platform_post_id") or hit.get("external_post_id"), "url": hit.get("platform_url"),
