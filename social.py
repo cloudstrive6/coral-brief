@@ -3,7 +3,7 @@
 The PC publisher schedules each short on YouTube and as a Facebook Reel, then puts the video and a post.json
 (slot time, caption) on a draft release `bt-<id>` in this repo. This script posts every short whose YouTube slot
 has passed:
-  - Instagram Reel through the channel Meta app (resumable upload; no public file URL needed)
+  - Instagram Reel through the channel Meta app (video_url: a GitHub signed link that expires within the hour)
   - TikTok through Post for Me, labelled AI-generated
 state.json records every finished step, so a rerun only does what is left.
 
@@ -57,7 +57,8 @@ def req(url, data=None, method=None, headers=None, timeout=300):
         with urllib.request.urlopen(r, timeout=timeout) as resp:
             return json.loads(resp.read() or b"{}")
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"HTTP {e.code} from {url.split('?')[0]}: {e.read()[:500]!r}") from None
+        body = re.sub(r"https://[^\s'\"]*githubusercontent[^\s'\"]*", "<signed link>", repr(e.read()[:500]))
+        raise RuntimeError(f"HTTP {e.code} from {url.split('?')[0]}: {body}") from None
 
 
 def telegram(text: str) -> None:
@@ -78,10 +79,45 @@ def G(path: str) -> str:
     return f"https://graph.facebook.com/{GV}/{path}"
 
 
-def instagram_reel(video: Path, caption: str, st: dict) -> dict:
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def signed_asset_url(asset_id: int) -> str:
+    """Short-lived signed download link for a draft-release asset (GitHub signs it for about an hour). Never log it."""
+    r = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/assets/{asset_id}",
+                               headers={"Authorization": f"Bearer {env('GH_TOKEN')}", "Accept": "application/octet-stream",
+                                        "X-GitHub-Api-Version": "2022-11-28"})
+    try:
+        urllib.request.build_opener(_NoRedirect).open(r, timeout=60)
+    except urllib.error.HTTPError as e:
+        loc = e.headers.get("Location") if e.code in (301, 302, 303, 307) else None
+        if loc and loc.startswith("https://"):
+            return loc
+        raise RuntimeError(f"GitHub asset {asset_id}: HTTP {e.code}, no signed link") from None
+    raise RuntimeError(f"GitHub asset {asset_id}: no redirect to a signed link")
+
+
+def instagram_reel(asset_id: int, caption: str, st: dict) -> dict:
+    """Instagram Reel from a video_url container.
+
+    Since 2026-12-18 Meta's resumable rupload (raw bytes or file_url header) answers HTTP 400 ProcessingFailedError for
+    every file, stores 0 bytes (video_status: FILE_NOT_FOUND) and still flips the container to FINISHED; publishing such
+    a container gives an empty post that vanishes (pilot03, 2026-12-20). So Meta fetches the video itself from a GitHub
+    signed link that expires within the hour, and a resumable container is published only if Meta holds its bytes."""
     tok, ig = env("META_PAGE_ACCESS_TOKEN"), env("META_IG_USER_ID")
-    status = lambda cid: req(G(f"{cid}?fields=status_code,status&access_token={tok}"))
+    status = lambda cid, f="status_code,status": req(G(f"{cid}?fields={f}&access_token={tok}"))
     cid = st.get("ig_cid")
+    if cid and st.get("ig_kind") != "video_url":
+        # Container from the old resumable path: keep it only if Meta really has the bytes.
+        try:
+            up = (status(cid, "status_code,video_status").get("video_status") or {}).get("uploading_phase") or {}
+        except RuntimeError:
+            up = {}
+        if not (up.get("status") == "complete" or int(up.get("bytes_transferred") or 0) > 0):
+            print(f"instagram: old container {cid} holds no video bytes; making a new one", flush=True)
+            cid = None
     if cid:
         j = status(cid)
         if j.get("status_code") == "PUBLISHED":
@@ -89,40 +125,29 @@ def instagram_reel(video: Path, caption: str, st: dict) -> dict:
         if j.get("status_code") in ("ERROR", "EXPIRED"):
             cid = None
     if not cid:
-        c = req(G(f"{ig}/media"), {"media_type": "REELS", "upload_type": "resumable", "caption": caption,
+        for k in ("ig_cid", "ig_kind", "ig_upload_err"):
+            st.pop(k, None)
+        c = req(G(f"{ig}/media"), {"media_type": "REELS", "video_url": signed_asset_url(asset_id), "caption": caption,
                                    "share_to_feed": "true", "access_token": tok})
         cid = c["id"]
-        data = video.read_bytes()
-        # Keep the container before the upload: rupload often answers HTTP 400 ProcessingFailedError although the
-        # bytes arrived and the container goes on to FINISHED (seen 2026-12-18 to 2026-12-20). The status below decides.
-        st["ig_cid"] = cid
+        st["ig_cid"], st["ig_kind"] = cid, "video_url"
         save()
-        try:
-            req(c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{GV}/{cid}", data=data, method="POST",
-                headers={"Authorization": f"OAuth {tok}", "offset": "0", "file_size": str(len(data)),
-                         "Content-Type": "application/octet-stream"}, timeout=1800)
-        except RuntimeError as e:
-            st["ig_upload_err"] = str(e)[:200]
-            save()
-            print(f"instagram upload answered an error; checking container {cid} status instead", flush=True)
     until = time.time() + 15 * 60
     while True:
         j = status(cid)
         if j.get("status_code") == "FINISHED":
-            st.pop("ig_upload_err", None)
             break
         if j.get("status_code") == "PUBLISHED":
             return {"id": None, "url": None, "container": cid}
         if j.get("status_code") in ("ERROR", "EXPIRED"):
             st.pop("ig_cid", None)
-            st.pop("ig_upload_err", None)
+            st.pop("ig_kind", None)
             raise RuntimeError(f"Instagram container {cid} {j.get('status_code')}: {j.get('status')}")
         if time.time() > until:
-            if st.pop("ig_upload_err", None):
-                st.pop("ig_cid", None)   # the upload errored and the container never finished: upload again next try
-                save()
-                raise RuntimeError(f"Instagram container {cid} still {j.get('status_code')} after an upload error")
-            raise RuntimeError(f"Instagram container {cid} still {j.get('status_code')}; the next run checks again")
+            # The signed link is gone within the hour, so a container that never finished is dropped and made again.
+            st.pop("ig_cid", None)
+            st.pop("ig_kind", None)
+            raise RuntimeError(f"Instagram container {cid} still {j.get('status_code')} after 15 min; a new one next try")
         time.sleep(10)
     try:
         pid = req(G(f"{ig}/media_publish"), {"creation_id": cid, "access_token": tok})["id"]
@@ -258,7 +283,9 @@ def due_posts() -> list[dict]:
         try:
             with tempfile.TemporaryDirectory() as t:
                 gh("release", "download", tag, "--repo", REPO, "--pattern", "post.json", "--dir", t)
-                out.append(json.loads((Path(t) / "post.json").read_text(encoding="utf-8")) | {"tag": tag})
+                assets = {a["name"]: a["id"] for a in r.get("assets", [])}
+                out.append(json.loads((Path(t) / "post.json").read_text(encoding="utf-8"))
+                           | {"tag": tag, "video_asset": assets.get("video.mp4")})
         except Exception as e:
             print(f"{tag}: cannot read post.json, skipped this run: {type(e).__name__}", flush=True)
     return sorted(out, key=lambda p: p["at"])
@@ -298,7 +325,7 @@ def run() -> int:
             if dt.datetime.fromisoformat(p["at"]) > now:
                 print(f"{p['id']}: not live until {p['at']}")
                 continue
-            jobs = [("instagram", lambda v: instagram_reel(v, p["caption"], st)),
+            jobs = [("instagram", lambda v: instagram_reel(p["video_asset"], p["caption"], st)),
                     ("tiktok", lambda v: tiktok_post(v, p["caption"], st, p["at"]))]
             todo = [(k, f) for k, f in jobs if not st.get(k) and backoff_ok(st, k, now)]
             if not todo:
