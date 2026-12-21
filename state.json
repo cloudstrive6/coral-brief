@@ -44,9 +44,6 @@
   }
  },
  "pilot05": {
-  "instagram_tries": 5,
-  "instagram_next": "2026-12-21T08:00:00+00:00",
-  "instagram_error": "RuntimeError",
   "tt_post": "sp_dF4NuoCMDnbgZRPSPDCw",
   "tiktok": {
    "id": "v_pub_file~v2-1.7721369723157465089",
@@ -54,7 +51,13 @@
    "at": "2026-12-20T13:03:02+00:00"
   },
   "ig_cid": "18127248287083892",
-  "ig_kind": "video_url"
+  "ig_kind": "video_url",
+  "instagram": {
+   "id": "18096931370228249",
+   "url": "https://www.instagram.com/reel/DhNABMdx1T-/",
+   "container": "18127248287083892",
+   "at": "2026-12-21T08:01:56+00:00"
+  }
  },
  "pilot06": {},
  "pilot07": {
