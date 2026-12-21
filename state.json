@@ -64,5 +64,9 @@
   "tiktok_next": "2026-12-18T04:12:12+00:00",
   "tiktok_error": "RuntimeError"
  },
- "pilot08": {}
+ "pilot08": {
+  "instagram_tries": 1,
+  "instagram_next": "2026-12-21T03:03:25+00:00",
+  "instagram_error": "RuntimeError"
+ }
 }
