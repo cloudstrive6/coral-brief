@@ -67,6 +67,7 @@
  "pilot08": {
   "instagram_tries": 1,
   "instagram_next": "2026-12-21T03:03:25+00:00",
-  "instagram_error": "RuntimeError"
+  "instagram_error": "RuntimeError",
+  "tt_pending": true
  }
 }
