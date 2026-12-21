@@ -64,8 +64,5 @@
   "tiktok_next": "2026-12-18T04:12:12+00:00",
   "tiktok_error": "RuntimeError"
  },
- "pilot08": {
-  "ig_cid": "18127225973083892",
-  "ig_upload_err": "HTTP 400 from https://rupload.facebook.com/ig-api-upload/v27.0/18127225973083892: b'{\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}'"
- }
+ "pilot08": {}
 }
