@@ -165,6 +165,12 @@
  },
  "pilot10": {
   "ig_cid": "18127460798083892",
-  "ig_kind": "video_url"
+  "ig_kind": "video_url",
+  "instagram": {
+   "id": "17948075655402100",
+   "url": "https://www.instagram.com/reel/DhRuKFuyu3A/",
+   "container": "18127460798083892",
+   "at": "2026-12-23T04:01:51+00:00"
+  }
  }
 }
