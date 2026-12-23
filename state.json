@@ -172,8 +172,11 @@
    "container": "18127460798083892",
    "at": "2026-12-23T04:01:51+00:00"
   },
-  "tt_plain": 1,
-  "tiktok_error": "PlainFail",
-  "tiktok_next": "2026-12-23T05:00:44+00:00"
+  "tiktok": {
+   "id": "7722345022112255252",
+   "url": "https://www.tiktok.com/@beeteestudio/video/7722345022112255252?utm_campaign=tt4d_open_api&utm_source=awgcga3o69cypelh",
+   "found_after_error": true,
+   "at": "2026-12-23T05:00:58+00:00"
+  }
  }
 }
