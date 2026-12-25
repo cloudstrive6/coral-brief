@@ -185,5 +185,9 @@
  "fm-03-ig": {},
  "fm-02-tt": {},
  "fm-02-ig": {},
- "pilot15": {}
+ "pilot15": {
+  "ig_cover": true,
+  "ig_cid": "18127750622083892",
+  "ig_kind": "video_url"
+ }
 }
