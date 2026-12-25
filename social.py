@@ -99,13 +99,16 @@ def signed_asset_url(asset_id: int) -> str:
     raise RuntimeError(f"GitHub asset {asset_id}: no redirect to a signed link")
 
 
-def instagram_reel(asset_id: int, caption: str, st: dict) -> dict:
+def instagram_reel(asset_id: int, caption: str, st: dict, cover_id: int | None = None) -> dict:
     """Instagram Reel from a video_url container.
 
     Since 2026-12-18 Meta's resumable rupload (raw bytes or file_url header) answers HTTP 400 ProcessingFailedError for
     every file, stores 0 bytes (video_status: FILE_NOT_FOUND) and still flips the container to FINISHED; publishing such
     a container gives an empty post that vanishes (pilot03, 2026-12-20). So Meta fetches the video itself from a GitHub
-    signed link that expires within the hour, and a resumable container is published only if Meta holds its bytes."""
+    signed link that expires within the hour, and a resumable container is published only if Meta holds its bytes.
+
+    cover_id: the release's cover.jpg, sent as cover_url (a cover cannot be changed after posting). It is an extra: if
+    Meta refuses a container with the cover, the Reel goes out without it (st["ig_nocover"])."""
     tok, ig = env("META_PAGE_ACCESS_TOKEN"), env("META_IG_USER_ID")
     status = lambda cid, f="status_code,status": req(G(f"{cid}?fields={f}&access_token={tok}"))
     cid = st.get("ig_cid")
@@ -124,12 +127,22 @@ def instagram_reel(asset_id: int, caption: str, st: dict) -> dict:
             return {"id": None, "url": None, "container": cid}
         if j.get("status_code") in ("ERROR", "EXPIRED"):
             cid = None
+            if st.pop("ig_cover", None):
+                st["ig_nocover"] = True
     if not cid:
-        for k in ("ig_cid", "ig_kind", "ig_upload_err"):
+        for k in ("ig_cid", "ig_kind", "ig_upload_err", "ig_cover"):
             st.pop(k, None)
-        c = req(G(f"{ig}/media"), {"media_type": "REELS", "video_url": signed_asset_url(asset_id), "caption": caption,
-                                   "share_to_feed": "true", "access_token": tok})
-        cid = c["id"]
+        make = lambda **extra: req(G(f"{ig}/media"), {"media_type": "REELS", "video_url": signed_asset_url(asset_id),
+                                                      "caption": caption, "share_to_feed": "true", "access_token": tok, **extra})
+        c = None
+        if cover_id and not st.get("ig_nocover"):
+            try:
+                c = make(cover_url=signed_asset_url(cover_id))
+                st["ig_cover"] = True
+            except Exception as e:
+                print(f"instagram: container with the cover refused ({type(e).__name__}); posting without it", flush=True)
+                st["ig_nocover"] = True
+        cid = (c or make())["id"]
         st["ig_cid"], st["ig_kind"] = cid, "video_url"
         save()
     until = time.time() + 15 * 60
@@ -142,11 +155,17 @@ def instagram_reel(asset_id: int, caption: str, st: dict) -> dict:
         if j.get("status_code") in ("ERROR", "EXPIRED"):
             st.pop("ig_cid", None)
             st.pop("ig_kind", None)
+            if st.pop("ig_cover", None):
+                st["ig_nocover"] = True   # the cover may be the cause: once more now, without it
+                print("instagram: container with the cover failed; trying without it", flush=True)
+                return instagram_reel(asset_id, caption, st)
             raise RuntimeError(f"Instagram container {cid} {j.get('status_code')}: {j.get('status')}")
         if time.time() > until:
             # The signed link is gone within the hour, so a container that never finished is dropped and made again.
             st.pop("ig_cid", None)
             st.pop("ig_kind", None)
+            if st.pop("ig_cover", None):
+                st["ig_nocover"] = True
             raise RuntimeError(f"Instagram container {cid} still {j.get('status_code')} after 15 min; a new one next try")
         time.sleep(10)
     try:
@@ -285,7 +304,7 @@ def due_posts() -> list[dict]:
                 gh("release", "download", tag, "--repo", REPO, "--pattern", "post.json", "--dir", t)
                 assets = {a["name"]: a["id"] for a in r.get("assets", [])}
                 out.append(json.loads((Path(t) / "post.json").read_text(encoding="utf-8"))
-                           | {"tag": tag, "video_asset": assets.get("video.mp4")})
+                           | {"tag": tag, "video_asset": assets.get("video.mp4"), "cover_asset": assets.get("cover.jpg")})
         except Exception as e:
             print(f"{tag}: cannot read post.json, skipped this run: {type(e).__name__}", flush=True)
     return sorted(out, key=lambda p: p["at"])
@@ -325,7 +344,7 @@ def run() -> int:
             if dt.datetime.fromisoformat(p["at"]) > now:
                 print(f"{p['id']}: not live until {p['at']}")
                 continue
-            jobs = [("instagram", lambda v: instagram_reel(p["video_asset"], p["caption"], st)),
+            jobs = [("instagram", lambda v: instagram_reel(p["video_asset"], p["caption"], st, p.get("cover_asset"))),
                     ("tiktok", lambda v: tiktok_post(v, p["caption"], st, p["at"]))]
             # post.json may carry "only": ["instagram"] or ["tiktok"] when each platform gets its own video
             only = p.get("only") or ["instagram", "tiktok"]
