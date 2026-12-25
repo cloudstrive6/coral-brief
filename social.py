@@ -327,7 +327,9 @@ def run() -> int:
                 continue
             jobs = [("instagram", lambda v: instagram_reel(p["video_asset"], p["caption"], st)),
                     ("tiktok", lambda v: tiktok_post(v, p["caption"], st, p["at"]))]
-            todo = [(k, f) for k, f in jobs if not st.get(k) and backoff_ok(st, k, now)]
+            # post.json may carry "only": ["instagram"] or ["tiktok"] when each platform gets its own video
+            only = p.get("only") or ["instagram", "tiktok"]
+            todo = [(k, f) for k, f in jobs if k in only and not st.get(k) and backoff_ok(st, k, now)]
             if not todo:
                 continue
             print(f"{p['id']}: posting {', '.join(k for k, _ in todo)}", flush=True)
