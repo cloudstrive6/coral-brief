@@ -33,6 +33,7 @@ jobs:
       TIKTOK_HANDLE: ${{ secrets.TIKTOK_HANDLE }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      FB_COMMENT: ${{ vars.FB_COMMENT }}
       DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4

@@ -5,6 +5,7 @@ The PC publisher schedules each short on YouTube and as a Facebook Reel, then pu
 has passed:
   - Instagram Reel through the channel Meta app (video_url: a GitHub signed link that expires within the hour)
   - TikTok through Post for Me, labelled AI-generated
+It also puts one Follow comment on each new Facebook Reel (fb_comments; off unless FB_COMMENT=on).
 state.json records every finished step, so a rerun only does what is left.
 
 Env (GitHub secrets): META_PAGE_ACCESS_TOKEN, META_IG_USER_ID, POSTFORME_API_KEY, TIKTOK_HANDLE,
@@ -39,6 +40,7 @@ PLAIN_GAP = dt.timedelta(hours=1)
 class PlainFail(RuntimeError):
     """Post for Me answered a TikTok post with a failure that is not the daily cap."""
 PER_RUN = 2
+FB_PAGE_LINK = "facebook.com/BeeTeeStudio"
 DRY = os.environ.get("DRY_RUN") == "1"
 
 
@@ -329,6 +331,86 @@ def is_public(video_id: str) -> bool:
                for v in result.get("items", []))
 
 
+def fb_comments(now: dt.datetime) -> int:
+    """One Follow comment, as the Page, on each Reel that went public after this was switched on. Returns failures.
+
+    Wordings: fb_comments.json, used in turn. Off switch: repo variable FB_COMMENT (anything but "on" is off).
+    Never twice on one Reel: comments already there are read first, "pending" is saved and pushed before the request,
+    and when the answer to that request is lost it is never sent again, only looked for."""
+    on = os.environ.get("FB_COMMENT", "").strip().lower() == "on"
+    if not on:
+        if (S.get("_fb_comments") or {}).pop("since", None):
+            save()   # switched off: Reels that go public meanwhile stay without a comment
+        print("facebook comments: off", flush=True)
+        return 0
+    texts = json.loads((HERE / "fb_comments.json").read_text(encoding="utf-8"))
+    book = S.setdefault("_fb_comments", {})
+    if not book.get("since"):
+        book["since"] = now.isoformat(timespec="seconds")   # Reels already public are left alone
+        save()
+    oldest = max(dt.datetime.fromisoformat(book["since"]), now - dt.timedelta(hours=24))
+    auth = {"Authorization": f"Bearer {env('META_PAGE_ACCESS_TOKEN')}"}
+    get = lambda path, **q: req(G(path) + "?" + urllib.parse.urlencode(q), headers=auth, timeout=60)
+    page = get("me", fields="id")["id"]
+    posts = get("me/published_posts", fields="id,created_time,permalink_url", limit=25).get("data") or []
+    failed = 0
+    for post in sorted(posts, key=lambda x: x["created_time"]):
+        pid, link = post["id"], post.get("permalink_url") or ""
+        if "/reel/" not in link or dt.datetime.fromisoformat(post["created_time"]) <= oldest:
+            continue
+        st = book.get(pid) or {}
+        if st.get("done") or st.get("stopped"):
+            continue
+        if DRY:
+            print(f"facebook comment due: {link}", flush=True)
+            continue
+        book[pid] = st
+        sent = False
+        try:
+            there = get(f"{pid}/comments", fields="id,from,message", filter="stream", limit=100).get("data") or []
+            # Our comment, not a reply the owner typed: it carries the Page link (or is one of the wordings)
+            mine = next((c for c in there if (c.get("message") or "").strip() in texts
+                         or ((c.get("from") or {}).get("id") == page and FB_PAGE_LINK in (c.get("message") or ""))), None)
+            if mine:
+                st.update(done=mine["id"], found=True)
+                st.pop("pending", None)
+                save()
+                continue
+            if st.get("pending"):
+                st["looked"] = st.get("looked", 0) + 1
+                if st["looked"] >= 2:
+                    st["stopped"] = True
+                    telegram(f"coral-brief: Facebook never confirmed the Follow comment on {link} and it does not show. "
+                             f"It is not sent again, to avoid two. Add it by hand if it is missing.")
+                save()
+                continue
+            text = texts[book.get("n", 0) % len(texts)]
+            st["pending"] = now.isoformat(timespec="seconds")
+            save()
+            sent = True
+            st["done"] = req(G(f"{pid}/comments"), {"message": text}, headers=auth, timeout=60)["id"]
+            st.pop("pending", None)
+            book["n"] = book.get("n", 0) + 1
+            save()
+            telegram(f"coral-brief: Follow comment is on the new Reel. Pin it here: {link}")
+        except Exception as e:
+            failed += 1
+            why = str(e)
+            http, code = re.match(r"HTTP (\d+)", why), re.search(r'"code":\s*(\d+)', why)
+            print(f"facebook comment {'post' if sent else 'read'} failed: {type(e).__name__}"
+                  f" HTTP {http[1] if http else '-'} code {code[1] if code else '-'}", flush=True)
+            # Only a plain no to this run's own request proves nothing was posted. A failed read, a timeout or a
+            # transient error proves nothing, so "pending" stays and the comment is never sent again.
+            if sent and http and code and http[1] in ("400", "401", "403", "404") and not re.search(r'"is_transient":\s*true', why):
+                st.pop("pending", None)
+                st["tries"] = st.get("tries", 0) + 1
+                if st["tries"] >= 3:
+                    st["stopped"] = True
+                    telegram(f"coral-brief: Follow comment refused 3 times on {link}, stopped. {type(e).__name__}")
+            save()
+    return failed
+
+
 def run() -> int:
     global S
     S = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
@@ -400,6 +482,12 @@ def run() -> int:
         except Exception as e:
             failed += 1
             telegram(f"coral-brief: could not handle {p['id']}: {type(e).__name__}"[:900])
+    try:
+        failed += fb_comments(now)
+    except Exception as e:   # an extra: it never stops the posts, which are done by now
+        failed += 1
+        http = re.match(r"HTTP (\d+)", str(e))
+        print(f"facebook comments: {type(e).__name__} HTTP {http[1] if http else '-'}", flush=True)
     save()
     return 1 if failed else 0
 
