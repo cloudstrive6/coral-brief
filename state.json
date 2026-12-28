@@ -283,7 +283,8 @@
   "tiktok_tries": 1,
   "tiktok_next": "2026-12-28T21:30:38+00:00",
   "tiktok_error": "PlainFail",
-  "tt_plain": 1
+  "tt_plain": 1,
+  "tt_pending": true
  },
  "pilot20": {},
  "pilot21": {},
