@@ -280,11 +280,12 @@
    "container": "18128105324083892",
    "at": "2026-12-28T20:02:37+00:00"
   },
-  "tiktok_tries": 1,
-  "tiktok_next": "2026-12-28T21:30:38+00:00",
-  "tiktok_error": "PlainFail",
-  "tt_plain": 1,
-  "tt_post": "sp_DeH6FaBZgqUr8C4WS224g"
+  "tt_post": "sp_DeH6FaBZgqUr8C4WS224g",
+  "tiktok": {
+   "id": "v_pub_file~v2-1.7724470633602369542",
+   "url": "https://www.tiktok.com/@beeteestudio",
+   "at": "2026-12-28T21:32:10+00:00"
+  }
  },
  "pilot20": {},
  "pilot21": {},
