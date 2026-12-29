@@ -287,7 +287,11 @@
    "at": "2026-12-28T21:32:10+00:00"
   }
  },
- "pilot20": {},
+ "pilot20": {
+  "ig_cover": true,
+  "ig_cid": "18128134568083892",
+  "ig_kind": "video_url"
+ },
  "pilot21": {},
  "pilot26": {},
  "pilot24": {},
