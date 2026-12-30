@@ -372,7 +372,11 @@
    "at": "2026-12-30T12:03:27+00:00"
   }
  },
- "pilot27": {},
+ "pilot27": {
+  "ig_cover": true,
+  "ig_cid": "18128305610083892",
+  "ig_kind": "video_url"
+ },
  "pilot25": {},
  "pilot28": {},
  "_fb_comments": {
