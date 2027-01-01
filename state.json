@@ -217,7 +217,9 @@
    "at": "2026-12-30T04:03:24+00:00"
   }
  },
- "fm-02-tt": {},
+ "fm-02-tt": {
+  "tt_pending": true
+ },
  "fm-02-ig": {},
  "pilot15": {
   "ig_cover": true,
