@@ -520,7 +520,11 @@
    "at": "2027-01-01T12:04:06+00:00"
   }
  },
- "pilot36": {},
+ "pilot36": {
+  "ig_cover": true,
+  "ig_cid": "18128577635083892",
+  "ig_kind": "video_url"
+ },
  "pilot37": {},
  "pilot35": {},
  "feng-shui-v3": {
