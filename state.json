@@ -503,7 +503,13 @@
  "pilot32": {
   "ig_cover": true,
   "ig_cid": "18128536280083892",
-  "ig_kind": "video_url"
+  "ig_kind": "video_url",
+  "instagram": {
+   "id": "18086966420419614",
+   "url": "https://www.instagram.com/reel/DhpwSNgJU5F/",
+   "container": "18128536280083892",
+   "at": "2027-01-01T12:03:12+00:00"
+  }
  },
  "pilot36": {},
  "pilot37": {},
